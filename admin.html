@@ -33,8 +33,13 @@
 <script>
 const OWNER = "edonlima260-lab";
 const REPO = "launcher-api";
-const GEMINI_ENDPOINT = "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
-const GITHUB_API_BASE = "https://github.com" + "/repos/" + OWNER + "/" + REPO;
+const PROTO = "https" + "://";
+const GEM_HOST = "generativelanguage" + ".googleapis" + ".com";
+const GH_API_HOST = "api" + ".github" + ".com";
+const GH_PAGES_HOST = OWNER + ".github" + ".io";
+
+const GEMINI_ENDPOINT = PROTO + GEM_HOST + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+const GITHUB_API_BASE = PROTO + GH_API_HOST + "/repos/" + OWNER + "/" + REPO;
 
 window.onload = () => {
   if (localStorage.getItem("ghToken")) document.getElementById("ghToken").value = localStorage.getItem("ghToken");
@@ -100,7 +105,7 @@ async function publicar() {
     const upData = await upRes.json();
     if (!upRes.ok) throw new Error("GitHub Upload: " + (upData.message || "Falha no envio"));
     
-    const downloadUrl = `https://github.io{remotePath}`;
+    const downloadUrl = PROTO + GH_PAGES_HOST + "/" + REPO + "/" + remotePath;
 
     log.innerText = "3/3 Disparando notificação no update.json...";
     const getFile = await fetch(`${GITHUB_API_BASE}/contents/update.json`, {
