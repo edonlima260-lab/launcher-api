@@ -1,0 +1,9 @@
+[
+  {
+    "name": "Meu amazonas RP",
+    "ip": "192.168.101.24",
+    "port": 7777,
+    "online": 100,
+    "maxonline": 500
+  }
+]
