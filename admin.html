@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Agente IA - Amazonas RP</title>
+  <title>Agente IA Pro (Até 2GB) - Amazonas RP</title>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
     body { background: #0b0f19; color: #e2e8f0; margin: 0; display: flex; flex-direction: column; height: 100vh; }
@@ -17,7 +17,7 @@
     .sys { background: #0f172a; border: 1px dashed #475569; color: #94a3b8; align-self: center; font-size: 12px; text-align: center; }
     footer { background: #111827; padding: 14px 20px; border-top: 1px solid #1f2937; }
     .input-area { max-width: 850px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
-    .row { display: flex; gap: 8px; align-items: center; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     textarea { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #374151; background: #1f2937; color: #fff; resize: none; font-size: 14px; }
     button { padding: 10px 18px; border-radius: 8px; border: none; background: #10b981; color: #000; font-weight: bold; cursor: pointer; font-size: 14px; }
     button:disabled { background: #4b5563; cursor: not-allowed; }
@@ -28,7 +28,7 @@
 <body>
 
 <header>
-  <h2>🤖 Agente IA — Gerenciador Amazonas RP</h2>
+  <h2>🤖 Agente IA Pro (Arquivos até 2GB) — Amazonas RP</h2>
   <div class="keys">
     <input type="password" id="ghToken" placeholder="Token GitHub (ghp_...)" onchange="salvarChaves()">
     <input type="password" id="geminiKey" placeholder="API Key Google AI Studio" onchange="salvarChaves()">
@@ -36,22 +36,22 @@
 </header>
 
 <div id="chatBox">
-  <div class="msg ai">Olá! Sou o Agente IA do seu launcher.
-Você pode anexar um arquivo (.zip ou .apk) abaixo e me dizer o que fazer, por exemplo:
-• "Publique esse patch com os novos botões RDT"
-• "Lance esse novo APK como build_1.0.2"
-• "Mostre como está a configuração atual do launcher"
-• "Desative o aviso de atualização obrigatória"</div>
+  <div class="msg ai">Olá! Agora aceito <b>qualquer tipo de arquivo</b> (.zip, .apk, .img, .txd, .dff, .ini, .dat) de até <b>2 GB</b>!
+Exemplos do que você pode me pedir:
+• "Suba esse gta3.img gigante para dentro da pasta texdb"
+• "Publique esse pacote de carros.zip"
+• "Coloque esse settings.ini dentro da pasta SAMP"
+• "Lance esse novo launcher.apk como build_1.0.2"</div>
 </div>
 
 <footer>
   <div class="input-area">
     <div class="row">
-      <label for="arquivo" class="file-label" id="fileLabel">📎 Anexar .ZIP ou .APK (opcional)</label>
+      <label for="arquivo" class="file-label" id="fileLabel">📎 Anexar qualquer arquivo (até 2GB)</label>
       <input type="file" id="arquivo" onchange="atualizarNomeArquivo()">
     </div>
     <div class="row">
-      <textarea id="promptInput" rows="2" placeholder="Converse com a IA e peça o que deseja fazer..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); enviarMensagem();}"></textarea>
+      <textarea id="promptInput" rows="2" placeholder="Diga o que fazer com o arquivo (ex: colocar na pasta texdb)..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); enviarMensagem();}"></textarea>
       <button id="btnSend" onclick="enviarMensagem()">Enviar</button>
     </div>
   </div>
@@ -63,7 +63,8 @@ const REPO = "launcher-api";
 const PROTO = "https" + "://";
 const GEM_HOST = "generativelanguage" + ".googleapis" + ".com";
 const GH_API_HOST = "api" + ".github" + ".com";
-const GH_PAGES_HOST = OWNER + ".github" + ".io";
+const GH_UPL_HOST = "uploads" + ".github" + ".com";
+const CORS_PROXY = PROTO + "corsproxy" + ".io/?";
 
 const GEMINI_URL = PROTO + GEM_HOST + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
 const GH_BASE = PROTO + GH_API_HOST + "/repos/" + OWNER + "/" + REPO;
@@ -80,7 +81,12 @@ function salvarChaves() {
 
 function atualizarNomeArquivo() {
   const f = document.getElementById("arquivo").files[0];
-  document.getElementById("fileLabel").innerText = f ? `📎 Anexado: ${f.name}` : "📎 Anexar .ZIP ou .APK (opcional)";
+  if (f) {
+    const mb = (f.size / (1024 * 1024)).toFixed(1);
+    document.getElementById("fileLabel").innerText = `📎 ${f.name} (${mb} MB)`;
+  } else {
+    document.getElementById("fileLabel").innerText = "📎 Anexar qualquer arquivo (até 2GB)";
+  }
 }
 
 function addMsg(texto, classe) {
@@ -93,20 +99,11 @@ function addMsg(texto, classe) {
   return div;
 }
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(",")[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 async function lerUpdateJson(token) {
   const res = await fetch(`${GH_BASE}/contents/update.json`, {
     headers: { "Authorization": `Bearer ${token}` }
   });
-  if (!res.ok) throw new Error("Não foi possível ler o update.json no GitHub. Verifique seu Token.");
+  if (!res.ok) throw new Error("Não foi possível ler o update.json. Verifique seu Token.");
   const data = await res.json();
   return {
     sha: data.sha,
@@ -127,27 +124,28 @@ async function enviarMensagem() {
   if (!textoUser && !file) return;
   if (!token || !key) return alert("Cole seu Token do GitHub e sua API Key do Google AI Studio no topo primeiro!");
 
-  addMsg(textoUser + (file ? `\n[Arquivo anexado: ${file.name}]` : ""), "user");
+  addMsg(textoUser + (file ? `\n[Arquivo: ${file.name}]` : ""), "user");
   input.value = "";
   btn.disabled = true;
 
-  const statusDiv = addMsg("⏳ Analisando seu pedido e verificando o repositório...", "sys");
+  const statusDiv = addMsg("⏳ IA analisando o arquivo e seu pedido...", "sys");
 
   try {
     const estado = await lerUpdateJson(token);
 
     const instrucaoSistema = `Você é o Agente IA administrador do launcher Android do servidor GTA RP "Amazonas RP".
-Estado atual do update.json no GitHub: ${JSON.stringify(estado.json)}.
-Arquivo anexado pelo usuário agora: ${file ? file.name : "Nenhum"}.
+Estado atual do update.json: ${JSON.stringify(estado.json)}.
+Arquivo anexado: ${file ? file.name : "Nenhum"}.
 Pedido do usuário: "${textoUser}".
 
-Decida qual ação executar e responda EXCLUSIVAMENTE um JSON válido (sem crases ou markdown) com esta estrutura:
+Responda EXCLUSIVAMENTE um JSON válido (sem markdown) neste formato:
 {
-  "acao": "publicar_cache" | "publicar_apk" | "editar_json" | "apenas_responder",
-  "nova_versao": "se publicar_cache, proximo numero inteiro ex: 2; se publicar_apk, string ex: build_1.0.2; senao manter atual",
+  "acao": "publicar_arquivo" | "publicar_apk" | "editar_json" | "apenas_responder",
+  "nova_versao": "se publicar_arquivo, proximo numero inteiro ex: 2; se publicar_apk, string ex: build_1.0.2; senao manter atual",
+  "pasta_destino": "se o arquivo NAO for .zip nem .apk, qual subpasta dentro de files/ ele deve ir (ex: 'texdb', 'SAMP', 'models', ou '' para raiz)",
   "update_obrigatorio": true ou false,
   "changelog": "texto curto e empolgante de até 2 linhas para os jogadores",
-  "resposta_chat": "sua resposta amigável explicando ao admin o que você fez"
+  "resposta_chat": "sua resposta amigável explicando o que foi feito"
 }`;
 
     const gemRes = await fetch(GEMINI_URL + key, {
@@ -168,57 +166,76 @@ Decida qual ação executar e responda EXCLUSIVAMENTE um JSON válido (sem crase
     }
 
     let downloadUrl = "";
-    if ((plano.acao === "publicar_cache" || plano.acao === "publicar_apk") && file) {
-      statusDiv.innerText = `⏳ Enviando ${file.name} para o GitHub...`;
-      const b64 = await fileToBase64(file);
-      const remotePath = `updates/${Date.now()}_${file.name.replace(/\s+/g, "_")}`;
-      const upRes = await fetch(`${GH_BASE}/contents/${remotePath}`, {
-        method: "PUT",
+    let nomeArquivoLimpo = "";
+
+    if ((plano.acao === "publicar_arquivo" || plano.acao === "publicar_apk") && file) {
+      statusDiv.innerText = `⏳ Criando espaço para arquivo grande no GitHub Releases...`;
+      const tag = "rel_" + Date.now();
+      const relRes = await fetch(`${GH_BASE}/releases`, {
+        method: "POST",
         headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: `Agente IA: ${file.name}`, content: b64 })
+        body: JSON.stringify({ tag_name: tag, name: `Update ${plano.nova_versao}`, body: plano.changelog })
       });
-      if (!upRes.ok) throw new Error("Erro ao subir arquivo (verifique se tem menos de 25MB).");
-      downloadUrl = PROTO + GH_PAGES_HOST + "/" + REPO + "/" + remotePath;
-    } else if ((plano.acao === "publicar_cache" || plano.acao === "publicar_apk") && !file) {
+      const relData = await relRes.json();
+      if (!relData.id) throw new Error("Erro ao criar release no GitHub.");
+
+      nomeArquivoLimpo = file.name.replace(/\s+/g, "_");
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+      statusDiv.innerText = `⏳ Enviando ${nomeArquivoLimpo} (${mb} MB)... Não feche a aba!`;
+
+      const targetUpload = `${PROTO}${GH_UPL_HOST}/repos/${OWNER}/${REPO}/releases/${relData.id}/assets?name=${encodeURIComponent(nomeArquivoLimpo)}`;
+      const upRes = await fetch(CORS_PROXY + encodeURIComponent(targetUpload), {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/octet-stream"
+        },
+        body: file
+      });
+      const upData = await upRes.json();
+      if (!upData.browser_download_url) throw new Error("Falha no envio do arquivo grande.");
+      downloadUrl = upData.browser_download_url;
+    } else if (!file && (plano.acao === "publicar_arquivo" || plano.acao === "publicar_apk")) {
       statusDiv.remove();
-      addMsg("Para publicar essa atualização, anexe o arquivo (.zip ou .apk) no botão 📎 abaixo e peça novamente!", "ai");
+      addMsg("Anexe o arquivo no botão 📎 abaixo primeiro para eu poder subir!", "ai");
       return;
     }
 
-    statusDiv.innerText = "⏳ Atualizando configurações e disparando notificação...";
+    statusDiv.innerText = "⏳ Disparando notificação para os jogadores...";
     const novoJson = { ...estado.json };
 
     if (plano.acao === "publicar_apk") {
       novoJson.update = true;
       novoJson.update_url = downloadUrl;
       novoJson.version = String(plano.nova_versao);
-    } else if (plano.acao === "publicar_cache") {
+    } else if (plano.acao === "publicar_arquivo") {
       novoJson.update = false;
       novoJson.cache_version = parseInt(plano.nova_versao) || ((novoJson.cache_version || 1) + 1);
-      novoJson.cache_patch_url = downloadUrl;
-    } else if (plano.acao === "editar_json") {
-      novoJson.update = Boolean(plano.update_obrigatorio);
-    }
-    if (plano.changelog) novoJson.changelog = plano.changelog;
-
-    const updatedB64 = btoa(unescape(encodeURIComponent(JSON.stringify(novoJson, null, 2))));
-    const putRes = await fetch(`${GH_BASE}/contents/update.json`, {
-      method: "PUT",
-      headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: `Agente IA: ${plano.acao}`,
-        content: updatedB64,
-        sha: estado.sha
-      })
-    });
-    if (!putRes.ok) throw new Error("Erro ao salvar update.json no GitHub.");
+novoJson.cache_patch_url = downloadUrl;
+novoJson.target_folder = plano.pasta_destino || "";
+novoJson.file_name = nomeArquivoLimpo;
+} else if (plano.acao === "editar_json") {
+novoJson.update = Boolean(plano.update_obrigatorio);
+}
+if (plano.changelog) novoJson.changelog = plano.changelog;
+const updatedB64 = btoa(unescape(encodeURIComponent(JSON.stringify(novoJson, null, 2))));
+const putRes = await fetch(${GH_BASE}/contents/update.json, {
+method: "PUT",
+headers: { "Authorization": Bearer ${token}, "Content-Type": "application/json" },
+body: JSON.stringify({
+message: Agente IA: ${plano.acao},
+content: updatedB64,
+sha: estado.sha
+})
+});
+if (!putRes.ok) throw new Error("Erro ao salvar update.json.");
 fileInput.value = "";
 atualizarNomeArquivo();
 statusDiv.remove();
-addMsg(✅ ${plano.resposta_chat}\n\n📢 Aviso enviado ao launcher:\n"${novoJson.changelog}", "ai");
+addMsg(✅ ${plano.resposta_chat}\n\n📦 Arquivo: ${nomeArquivoLimpo || "Nenhum"}\n📁 Pasta destino: ${novoJson.target_folder || "Raiz (extração automática)"}\n📢 Aviso aos jogadores:\n"${novoJson.changelog}", "ai");
 } catch (err) {
 statusDiv.remove();
-addMsg(❌ Ocorreu um erro: ${err.message}, "ai");
+addMsg(❌ Erro: ${err.message}, "ai");
 } finally {
 btn.disabled = false;
 }
