@@ -7,3 +7,13 @@
     "maxonline": 500
   }
 ]
+[
+  {
+    "name": "Amazonas RP - #1",
+    "ip": "192.168.101.24",
+    "port": 7777,
+    "status": "Aberto",
+    "online": 1,
+    "maxplayers": 1000
+  }
+]
