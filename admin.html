@@ -2,33 +2,60 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Painel IA - Atualizações Launcher</title>
+  <title>Agente IA - Amazonas RP</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #121212; color: #fff; max-width: 520px; margin: 40px auto; padding: 20px; }
-    input, textarea, select, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 6px; border: none; box-sizing: border-box; }
-    input, textarea, select { background: #222; color: #fff; border: 1px solid #444; }
-    button { background: #00c853; color: #000; font-weight: bold; cursor: pointer; font-size: 16px; }
-    button:disabled { background: #555; }
-    #log { background: #1a1a1a; padding: 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; margin-top: 15px; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { background: #0b0f19; color: #e2e8f0; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #111827; padding: 14px 20px; border-bottom: 1px solid #1f2937; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h2 { margin: 0; font-size: 18px; color: #38bdf8; }
+    .keys { display: flex; gap: 8px; }
+    .keys input { padding: 7px 10px; border-radius: 6px; border: 1px solid #374151; background: #1f2937; color: #fff; font-size: 13px; width: 210px; }
+    #chatBox { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; max-width: 850px; width: 100%; margin: 0 auto; }
+    .msg { padding: 12px 16px; border-radius: 12px; max-width: 82%; line-height: 1.5; font-size: 14px; white-space: pre-wrap; }
+    .user { background: #2563eb; color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .ai { background: #1e293b; border: 1px solid #334155; align-self: flex-start; border-bottom-left-radius: 2px; }
+    .sys { background: #0f172a; border: 1px dashed #475569; color: #94a3b8; align-self: center; font-size: 12px; text-align: center; }
+    footer { background: #111827; padding: 14px 20px; border-top: 1px solid #1f2937; }
+    .input-area { max-width: 850px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    textarea { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #374151; background: #1f2937; color: #fff; resize: none; font-size: 14px; }
+    button { padding: 10px 18px; border-radius: 8px; border: none; background: #10b981; color: #000; font-weight: bold; cursor: pointer; font-size: 14px; }
+    button:disabled { background: #4b5563; cursor: not-allowed; }
+    .file-label { background: #334155; color: #e2e8f0; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; display: inline-block; }
+    #arquivo { display: none; }
   </style>
 </head>
 <body>
-  <h2>🤖 Publicador de Atualizações com IA</h2>
-  <input type="password" id="ghToken" placeholder="Cole seu Token do GitHub (ghp_...)" onchange="salvarChaves()">
-  <input type="password" id="geminiKey" placeholder="Cole sua API Key do Google Gemini" onchange="salvarChaves()">
-  
-  <select id="tipo">
-    <option value="cache">Atualizar Arquivos do Jogo (patch.zip leve)</option>
-    <option value="apk">Atualizar Aplicativo Launcher (novo .apk)</option>
-  </select>
 
-  <input type="text" id="versao" placeholder="Nova versão (Digite 2 para cache ou build_1.0.2 para APK)">
-  <textarea id="comando" rows="3" placeholder="Diga para a IA o que mudou (ex: Novos botões estilo RDT aplicados)"></textarea>
-  <label>Selecione o arquivo (.zip ou .apk até 25MB):</label>
-  <input type="file" id="arquivo">
-  
-  <button id="btnEnviar" onclick="publicar()">Gerar com IA e Publicar</button>
-  <div id="log">Aguardando comando...</div>
+<header>
+  <h2>🤖 Agente IA — Gerenciador Amazonas RP</h2>
+  <div class="keys">
+    <input type="password" id="ghToken" placeholder="Token GitHub (ghp_...)" onchange="salvarChaves()">
+    <input type="password" id="geminiKey" placeholder="API Key Google AI Studio" onchange="salvarChaves()">
+  </div>
+</header>
+
+<div id="chatBox">
+  <div class="msg ai">Olá! Sou o Agente IA do seu launcher.
+Você pode anexar um arquivo (.zip ou .apk) abaixo e me dizer o que fazer, por exemplo:
+• "Publique esse patch com os novos botões RDT"
+• "Lance esse novo APK como build_1.0.2"
+• "Mostre como está a configuração atual do launcher"
+• "Desative o aviso de atualização obrigatória"</div>
+</div>
+
+<footer>
+  <div class="input-area">
+    <div class="row">
+      <label for="arquivo" class="file-label" id="fileLabel">📎 Anexar .ZIP ou .APK (opcional)</label>
+      <input type="file" id="arquivo" onchange="atualizarNomeArquivo()">
+    </div>
+    <div class="row">
+      <textarea id="promptInput" rows="2" placeholder="Converse com a IA e peça o que deseja fazer..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); enviarMensagem();}"></textarea>
+      <button id="btnSend" onclick="enviarMensagem()">Enviar</button>
+    </div>
+  </div>
+</footer>
 
 <script>
 const OWNER = "edonlima260-lab";
@@ -38,8 +65,8 @@ const GEM_HOST = "generativelanguage" + ".googleapis" + ".com";
 const GH_API_HOST = "api" + ".github" + ".com";
 const GH_PAGES_HOST = OWNER + ".github" + ".io";
 
-const GEMINI_ENDPOINT = PROTO + GEM_HOST + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
-const GITHUB_API_BASE = PROTO + GH_API_HOST + "/repos/" + OWNER + "/" + REPO;
+const GEMINI_URL = PROTO + GEM_HOST + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+const GH_BASE = PROTO + GH_API_HOST + "/repos/" + OWNER + "/" + REPO;
 
 window.onload = () => {
   if (localStorage.getItem("ghToken")) document.getElementById("ghToken").value = localStorage.getItem("ghToken");
@@ -51,99 +78,148 @@ function salvarChaves() {
   localStorage.setItem("geminiKey", document.getElementById("geminiKey").value.trim());
 }
 
+function atualizarNomeArquivo() {
+  const f = document.getElementById("arquivo").files[0];
+  document.getElementById("fileLabel").innerText = f ? `📎 Anexado: ${f.name}` : "📎 Anexar .ZIP ou .APK (opcional)";
+}
+
+function addMsg(texto, classe) {
+  const box = document.getElementById("chatBox");
+  const div = document.createElement("div");
+  div.className = `msg ${classe}`;
+  div.innerText = texto;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(",")[1]);
-    reader.onerror = error => reject(error);
+    reader.onerror = reject;
     reader.readAsDataURL(file);
   });
 }
 
-async function publicar() {
+async function lerUpdateJson(token) {
+  const res = await fetch(`${GH_BASE}/contents/update.json`, {
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!res.ok) throw new Error("Não foi possível ler o update.json no GitHub. Verifique seu Token.");
+  const data = await res.json();
+  return {
+    sha: data.sha,
+    json: JSON.parse(decodeURIComponent(escape(atob(data.content))))
+  };
+}
+
+async function enviarMensagem() {
   salvarChaves();
-  const ghToken = document.getElementById("ghToken").value.trim();
-  const geminiKey = document.getElementById("geminiKey").value.trim();
-  const tipo = document.getElementById("tipo").value;
-  const versao = document.getElementById("versao").value.trim();
-  const comando = document.getElementById("comando").value.trim();
-  const file = document.getElementById("arquivo").files[0];
-  const log = document.getElementById("log");
-  const btn = document.getElementById("btnEnviar");
+  const token = document.getElementById("ghToken").value.trim();
+  const key = document.getElementById("geminiKey").value.trim();
+  const input = document.getElementById("promptInput");
+  const textoUser = input.value.trim();
+  const fileInput = document.getElementById("arquivo");
+  const file = fileInput.files[0];
+  const btn = document.getElementById("btnSend");
 
-  if (!ghToken || !geminiKey || !versao || !comando || !file) {
-    return alert("Preencha todos os campos e selecione o arquivo!");
-  }
+  if (!textoUser && !file) return;
+  if (!token || !key) return alert("Cole seu Token do GitHub e sua API Key do Google AI Studio no topo primeiro!");
 
+  addMsg(textoUser + (file ? `\n[Arquivo anexado: ${file.name}]` : ""), "user");
+  input.value = "";
   btn.disabled = true;
-  log.innerText = "1/3 Pedindo para a IA escrever o aviso de atualização...";
+
+  const statusDiv = addMsg("⏳ Analisando seu pedido e verificando o repositório...", "sys");
 
   try {
-    const gemRes = await fetch(GEMINI_ENDPOINT + geminiKey, {
+    const estado = await lerUpdateJson(token);
+
+    const instrucaoSistema = `Você é o Agente IA administrador do launcher Android do servidor GTA RP "Amazonas RP".
+Estado atual do update.json no GitHub: ${JSON.stringify(estado.json)}.
+Arquivo anexado pelo usuário agora: ${file ? file.name : "Nenhum"}.
+Pedido do usuário: "${textoUser}".
+
+Decida qual ação executar e responda EXCLUSIVAMENTE um JSON válido (sem crases ou markdown) com esta estrutura:
+{
+  "acao": "publicar_cache" | "publicar_apk" | "editar_json" | "apenas_responder",
+  "nova_versao": "se publicar_cache, proximo numero inteiro ex: 2; se publicar_apk, string ex: build_1.0.2; senao manter atual",
+  "update_obrigatorio": true ou false,
+  "changelog": "texto curto e empolgante de até 2 linhas para os jogadores",
+  "resposta_chat": "sua resposta amigável explicando ao admin o que você fez"
+}`;
+
+    const gemRes = await fetch(GEMINI_URL + key, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: `Resuma de forma empolgante e curta (máximo 2 linhas) para jogadores de GTA RP o que mudou nessa atualização: "${comando}". Retorne apenas o texto final.` }] }]
-      })
+      body: JSON.stringify({ contents: [{ parts: [{ text: instrucaoSistema }] }] })
     });
     const gemData = await gemRes.json();
-    if (gemData.error) throw new Error("Gemini: " + gemData.error.message);
-    const changelogIA = gemData.candidates[0].content.parts[0].text.trim();
+    if (gemData.error) throw new Error("Google AI Studio: " + gemData.error.message);
 
-    log.innerText = "2/3 Enviando arquivo para o repositório (aguarde)...";
-    const base64Content = await fileToBase64(file);
-    const remotePath = `updates/${Date.now()}_${file.name.replace(/\s+/g, "_")}`;
-    
-    const upRes = await fetch(`${GITHUB_API_BASE}/contents/${remotePath}`, {
-      method: "PUT",
-      headers: { "Authorization": `Bearer ${ghToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: `Upload update ${versao}`,
-        content: base64Content
-      })
-    });
-    const upData = await upRes.json();
-    if (!upRes.ok) throw new Error("GitHub Upload: " + (upData.message || "Falha no envio"));
-    
-    const downloadUrl = PROTO + GH_PAGES_HOST + "/" + REPO + "/" + remotePath;
+    const raw = gemData.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
+    const plano = JSON.parse(raw);
 
-    log.innerText = "3/3 Disparando notificação no update.json...";
-    const getFile = await fetch(`${GITHUB_API_BASE}/contents/update.json`, {
-      headers: { "Authorization": `Bearer ${ghToken}` }
-    });
-    const fileInfo = await getFile.json();
-    const currentJson = JSON.parse(decodeURIComponent(escape(atob(fileInfo.content))));
-
-    if (tipo === "apk") {
-      currentJson.update = true;
-      currentJson.update_url = downloadUrl;
-      currentJson.version = versao;
-    } else {
-      currentJson.update = false;
-      currentJson.cache_version = parseInt(versao) || (currentJson.cache_version || 1) + 1;
-      currentJson.cache_patch_url = downloadUrl;
+    if (plano.acao === "apenas_responder") {
+      statusDiv.remove();
+      addMsg(plano.resposta_chat, "ai");
+      return;
     }
-    currentJson.changelog = changelogIA;
 
-    const updatedContent = btoa(unescape(encodeURIComponent(JSON.stringify(currentJson, null, 2))));
-    const putJson = await fetch(`${GITHUB_API_BASE}/contents/update.json`, {
+    let downloadUrl = "";
+    if ((plano.acao === "publicar_cache" || plano.acao === "publicar_apk") && file) {
+      statusDiv.innerText = `⏳ Enviando ${file.name} para o GitHub...`;
+      const b64 = await fileToBase64(file);
+      const remotePath = `updates/${Date.now()}_${file.name.replace(/\s+/g, "_")}`;
+      const upRes = await fetch(`${GH_BASE}/contents/${remotePath}`, {
+        method: "PUT",
+        headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `Agente IA: ${file.name}`, content: b64 })
+      });
+      if (!upRes.ok) throw new Error("Erro ao subir arquivo (verifique se tem menos de 25MB).");
+      downloadUrl = PROTO + GH_PAGES_HOST + "/" + REPO + "/" + remotePath;
+    } else if ((plano.acao === "publicar_cache" || plano.acao === "publicar_apk") && !file) {
+      statusDiv.remove();
+      addMsg("Para publicar essa atualização, anexe o arquivo (.zip ou .apk) no botão 📎 abaixo e peça novamente!", "ai");
+      return;
+    }
+
+    statusDiv.innerText = "⏳ Atualizando configurações e disparando notificação...";
+    const novoJson = { ...estado.json };
+
+    if (plano.acao === "publicar_apk") {
+      novoJson.update = true;
+      novoJson.update_url = downloadUrl;
+      novoJson.version = String(plano.nova_versao);
+    } else if (plano.acao === "publicar_cache") {
+      novoJson.update = false;
+      novoJson.cache_version = parseInt(plano.nova_versao) || ((novoJson.cache_version || 1) + 1);
+      novoJson.cache_patch_url = downloadUrl;
+    } else if (plano.acao === "editar_json") {
+      novoJson.update = Boolean(plano.update_obrigatorio);
+    }
+    if (plano.changelog) novoJson.changelog = plano.changelog;
+
+    const updatedB64 = btoa(unescape(encodeURIComponent(JSON.stringify(novoJson, null, 2))));
+    const putRes = await fetch(`${GH_BASE}/contents/update.json`, {
       method: "PUT",
-      headers: { "Authorization": `Bearer ${ghToken}`, "Content-Type": "application/json" },
+      headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        message: `IA Update: ${versao}`,
-        content: updatedContent,
-        sha: fileInfo.sha
+        message: `Agente IA: ${plano.acao}`,
+        content: updatedB64,
+        sha: estado.sha
       })
     });
-    if (!putJson.ok) throw new Error("Erro ao atualizar update.json");
-
-    log.innerText = "✅ Publicado com sucesso!\n\nTexto gerado pela IA:\n" + changelogIA + "\n\nLink do arquivo:\n" + downloadUrl;
-  } catch (err) {
-    log.innerText = "❌ Erro: " + err.message;
-  } finally {
-    btn.disabled = false;
-  }
+    if (!putRes.ok) throw new Error("Erro ao salvar update.json no GitHub.");
+fileInput.value = "";
+atualizarNomeArquivo();
+statusDiv.remove();
+addMsg(✅ ${plano.resposta_chat}\n\n📢 Aviso enviado ao launcher:\n"${novoJson.changelog}", "ai");
+} catch (err) {
+statusDiv.remove();
+addMsg(❌ Ocorreu um erro: ${err.message}, "ai");
+} finally {
+btn.disabled = false;
 }
-</script>
-</body>
-</html>
+}
