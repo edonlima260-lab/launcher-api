@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Painel IA - Atualizações Launcher</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #121212; color: #fff; max-width: 520px; margin: 40px auto; padding: 20px; }
+    input, textarea, select, button { width: 100%; padding: 10px; margin: 8px 0; border-radius: 6px; border: none; box-sizing: border-box; }
+    input, textarea, select { background: #222; color: #fff; border: 1px solid #444; }
+    button { background: #00c853; color: #000; font-weight: bold; cursor: pointer; font-size: 16px; }
+    button:disabled { background: #555; }
+    #log { background: #1a1a1a; padding: 10px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <h2>🤖 Publicador de Atualizações com IA</h2>
+  <input type="password" id="ghToken" placeholder="Cole seu Token do GitHub (ghp_...)" onchange="salvarChaves()">
+  <input type="password" id="geminiKey" placeholder="Cole sua API Key do Google Gemini" onchange="salvarChaves()">
+  
+  <select id="tipo">
+    <option value="cache">Atualizar Arquivos do Jogo (patch.zip leve)</option>
+    <option value="apk">Atualizar Aplicativo Launcher (novo .apk)</option>
+  </select>
+
+  <input type="text" id="versao" placeholder="Nova versão (ex: 2 para cache ou build_1.0.2 para APK)">
+  <textarea id="comando" rows="3" placeholder="Diga para a IA o que mudou (ex: Adicionei 3 carros novos e corrigi o mapa)"></textarea>
+  <label>Selecione o arquivo (.zip ou .apk):</label>
+  <input type="file" id="arquivo">
+  
+  <button id="btnEnviar" onclick="publicar()">Gerar com IA e Publicar</button>
+  <div id="log">Aguardando comando...</div>
+
+<script>
+const OWNER = "edonlima260-lab";
+const REPO = "launcher-api";
+const GEMINI_ENDPOINT = "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+const GITHUB_API_BASE = "https://github.com" + "/repos/" + OWNER + "/" + REPO;
+
+window.onload = () => {
+  if (localStorage.getItem("ghToken")) document.getElementById("ghToken").value = localStorage.getItem("ghToken");
+  if (localStorage.getItem("geminiKey")) document.getElementById("geminiKey").value = localStorage.getItem("geminiKey");
+};
+
+function salvarChaves() {
+  localStorage.setItem("ghToken", document.getElementById("ghToken").value.trim());
+  localStorage.setItem("geminiKey", document.getElementById("geminiKey").value.trim());
+}
+
+async function publicar() {
+  salvarChaves();
+  const ghToken = document.getElementById("ghToken").value.trim();
+  const geminiKey = document.getElementById("geminiKey").value.trim();
+  const tipo = document.getElementById("tipo").value;
+  const versao = document.getElementById("versao").value.trim();
+  const comando = document.getElementById("comando").value.trim();
+  const file = document.getElementById("arquivo").files[0];
+  const log = document.getElementById("log");
+  const btn = document.getElementById("btnEnviar");
+
+  if (!ghToken || !geminiKey || !versao || !comando || !file) {
+    return alert("Preencha todos os campos e selecione o arquivo!");
+  }
+
+  btn.disabled = true;
+  log.innerText = "1/4 Pedindo para a IA escrever o aviso de atualização...";
+
+  try {
+    const gemRes = await fetch(GEMINI_ENDPOINT + geminiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `Resuma de forma empolgante e curta (máximo 2 linhas) para jogadores de GTA RP o que mudou nessa atualização: "${comando}". Retorne apenas o texto final.` }] }]
+      })
+    });
+    const gemData = await gemRes.json();
+    if (gemData.error) throw new Error(gemData.error.message);
+    const changelogIA = gemData.candidates[0].content.parts[0].text.trim();
+
+    log.innerText = "2/4 Criando versão no GitHub Releases...";
+    const tag = "upd_" + Date.now();
+    const relRes = await fetch(`${GITHUB_API_BASE}/releases`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${ghToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ tag_name: tag, name: `Atualização ${versao}`, body: changelogIA })
+    });
+    const relData = await relRes.json();
+    if (!relData.upload_url) throw new Error(relData.message || "Erro ao criar release");
+
+    log.innerText = "3/4 Enviando arquivo para o servidor (aguarde)...";
+    const uploadUrl = relData.upload_url.replace("{?name,label}", `?name=${encodeURIComponent(file.name)}`);
+    const upRes = await fetch(uploadUrl, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${ghToken}`, "Content-Type": "application/octet-stream" },
+      body: file
+    });
+    const upData = await upRes.json();
+    const downloadUrl = upData.browser_download_url;
+
+    log.innerText = "4/4 Disparando notificação no update.json...";
+    const getFile = await fetch(`${GITHUB_API_BASE}/contents/update.json`, {
+      headers: { "Authorization": `Bearer ${ghToken}` }
+    });
+    const fileInfo = await getFile.json();
+    const currentJson = JSON.parse(decodeURIComponent(escape(atob(fileInfo.content))));
+
+    if (tipo === "apk") {
+      currentJson.update = true;
+      currentJson.update_url = downloadUrl;
+      currentJson.version = versao;
+    } else {
+      currentJson.update = false;
+      currentJson.cache_version = parseInt(versao) || (currentJson.cache_version || 1) + 1;
+      currentJson.cache_patch_url = downloadUrl;
+    }
+    currentJson.changelog = changelogIA;
+
+    const updatedContent = btoa(unescape(encodeURIComponent(JSON.stringify(currentJson, null, 2))));
+    await fetch(`${GITHUB_API_BASE}/contents/update.json`, {
+      method: "PUT",
+      headers: { "Authorization": `Bearer ${ghToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: `IA Update: ${versao}`,
+        content: updatedContent,
+        sha: fileInfo.sha
+      })
+    });
+
+    log.innerText = "✅ Publicado com sucesso!\n\nTexto gerado pela IA:\n" + changelogIA + "\n\nOs jogadores já receberão o aviso ao abrir o launcher!";
+  } catch (err) {
+    log.innerText = "❌ Erro: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
