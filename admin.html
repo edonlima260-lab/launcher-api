@@ -33,8 +33,8 @@
 <script>
 const OWNER = "edonlima260-lab";
 const REPO = "launcher-api";
-const GEMINI_ENDPOINT = "https://" + "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
-const GITHUB_API_BASE = "https://" + "https://github.com" + "/repos/" + OWNER + "/" + REPO;
+const GEMINI_ENDPOINT = "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+const GITHUB_API_BASE = "https://github.com" + "/repos/" + OWNER + "/" + REPO;
 
 window.onload = () => {
   if (localStorage.getItem("ghToken")) document.getElementById("ghToken").value = localStorage.getItem("ghToken");
